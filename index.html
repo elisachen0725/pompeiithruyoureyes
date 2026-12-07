@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <title>Pompeii Thru Your Eyes</title>
+
+  <link rel="stylesheet" href="style.css">
+
+  <!-- 載入 Leaflet.js (2D 地圖 & 角落小地圖) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- 載入 Google Maps API -->
+  <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBYJn2g0HBkVr9d95gOJRD5xrfATOSQzeM"></script>
+
+  <style>
+    /* 確保不符合目前站點的 Hotspot 一定隱藏 */
+    .pulse-hotspot.hotspot-hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 置中標題 -->
+  <div id="main-title" class="redaction-35-bold" onclick="showMapView()">
+    Pompeii Thru Your Eyes
+  </div>
+
+  <!-- 第一層：2D 地圖 -->
+  <div id="map-view"></div>
+
+  <!-- 第二層：360 Google 街景 -->
+  <div id="street-view"></div>
+
+  <!-- 左下角深色小地圖：統一以地圖為基礎，顯示小地標，hover 顯示名稱，點擊跳進 360 Street View -->
+  <div id="corner-minimap">
+    <div id="minimap-leaflet"></div>
+  </div>
+
+  <!-- 點擊牆面 Hotspot 後跳出的彈窗（中間圖片 + 右側筆記本） -->
+  <div id="popup-panel">
+    <button id="close-btn" onclick="closePopup()">✕</button>
+
+    <!-- 固定位置的左右箭頭（不隨圖片寬高變動） -->
+    <button id="prev-img-btn" class="nav-arrow" onclick="changeImage(-1)">‹</button>
+    <button id="next-img-btn" class="nav-arrow" onclick="changeImage(1)">›</button>
+
+    <!-- 中間：多張歷史復原圖輪播區 -->
+    <div id="center-image-wrapper">
+      <img id="overlay-image" src="" alt="Historical Reconstruction">
+      <div id="image-counter" class="redaction-35-regular">1 / 1</div>
+    </div>
+
+    <!-- 右側：筆記本背景 + 文字說明 -->
+    <div id="notebook-wrapper">
+      <img id="notebook-bg" src="assets/notebook.png" alt="Notebook">
+      <div id="overlay-text">
+        <h3 id="location-title" class="redaction-35-regular-italic">Forum of Pompeii</h3>
+        <p id="location-desc" class="redaction-35-regular">
+          The political, religious, and economic center of Pompeii in 79 AD.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 下方透明度滑塊 -->
+  <div id="slider-container">
+    <span class="redaction-35-regular">Modern Ruins (0%)</span>
+    <input type="range" id="opacity-slider" min="0" max="1" step="0.01" value="1">
+    <span class="redaction-35-regular">79 AD Reconstruction (100%)</span>
+  </div>
+
+  <script>
+    let map, cornerMinimap, panorama;
+    let customOverlays = [];
+    let currentImages = [];
+    let currentImageIndex = 0;
+    let activeLocationPins = [];
+    let activeStageIndex = 0;
+
+    const hotspotLocations = [
+      {
+        id: "forum",
+        title: "Forum of Pompeii",
+        desc: "The political, religious, and economic center of Pompeii in 79 AD, framed by temples, colonnades, and Mount Vesuvius.",
+        lat: 40.7492886,
+        lng: 14.4847282,
+        heading: 243.25,
+        pins: [
+          {
+            label: "Forum Overview",
+            panoLat: 40.7492886,
+            panoLng: 14.4847282,
+            heading: 243.25
+          }
+        ],
+        hotspots: [
+          {
+            id: "forum-main",
+            label: "Forum Overview",
+            title: "Forum of Pompeii",
+            desc: "VII 8 0 FORO ETRUSCO \n\n At the time of the eruption in 79 CE, the Forum was completely isolated from the surrounding city by a large portico enclosing it on all sides except the north, which was occupied by the Capitolium and two honorary arches. Furthermore, to prevent any possible passage of wheeled vehicles, the portico was raised above the square by two steps. \n\n The paving still visible today is made of travertine from the Julio-Claudian period, although it remained incomplete in 79 CE; this paving is contemporary with the started—and unfinished—reconstruction in travertine of the porticoes, which were originally built in tuff. Dating to the phase of the tuff colonnade is a pavement made of large slabs of tuff and limestone, situated approximately 40 cm beneath the current pavement. Prior to the tuff pavement, there was a beaten-earth surface made of well-compacted Sarno limestone debris, dating back to before the middle of the 2nd century BCE. By the end of the 4th century BCE, the square perhaps reached its final length, although not yet its regular rectangular shape.",
+            lat: 40.74922,
+            lng: 14.48455,
+            pitchOffset: -45,
+            heading: 243.25,
+            images: [
+            "assets/forum.jpg",  
+            "assets/forumofpompeii.jpg",
+            "assets/pompeii_past.jpg"
+            ]
+          }
+        ]
+      },
+      {
+        id: "tempio-di-giove",
+        title: "Temple of Jupiter (Tempio di Giove))",
+        desc: "Monumental sanctuary dominating the northern end of the Forum, raised on a high podium and originally dedicated to Jupiter before later Roman adaptations.",
+        // 從首頁點進來時的第一個視角（廣場北端望向神廟與維蘇威火山）
+        lat: 40.7500477,
+        lng: 14.4845866,
+        heading: 333.58,
+        pins: [
+          {
+            label: "Temple of Jupiter",
+            panoLat: 40.7500477,
+            panoLng: 14.4845866,
+            heading: 333.58
+          },
+          {
+            label: "Historical Photo",
+            panoLat: 40.749746,
+            panoLng: 14.484775,
+            heading: 23.87
+          }
+        ],
+        hotspots: [
+          {
+            id: "tempio-giove-main",
+            label: "Tempio di Giove",
+            title: "Tempio di Giove (Temple of Jupiter)",
+            desc: "VII 8 1 Tempio di Giove\n\n Intended use: temple \n\n Excavation dates: 1810; 1816; 1820 \n\n The Temple of Jupiter dominates the northern side of the Forum, with Mount Vesuvius rising scenically behind it. When the Roman colony was founded (80 BCE), the temple underwent a radical renovation and became a true Capitolium housing the three cult statues of Jupiter, Juno, and Minerva—modeled after those of the Capitolium in Rome—set on a high base so as to be visible to anyone passing through the Forum square.\n\nIdentified on the basis of an inscription dedicated to Germanicus found inside in January 1817, the temple was originally built at the end of the 2nd century BCE with the characteristics of an Etrusco-Italic temple set on a high podium with the cella set back behind a deep pronaos. The podium was supported by three vaulted chambers used as an aerarium (public treasury) and repository for votive gifts, accessed via a smaller staircase recessed into the main facade stairway.",
+            stageIndex: 0,
+            lat: 40.75014,
+            lng: 14.48453,
+            pitchOffset: -55, // 往上抬 55px，離開地面對齊拱門／牆面
+            heading: 333.58,
+            images: [
+              "assets/capitolium16.jpg",
+              "assets/capitolium15.jpg",
+              "assets/capitolium14.jpg",
+            ]
+          },
+          {
+            id: "tempio-giove-historical-photo",
+            label: "Historical Photo",
+            title: "Historical Photo — Temple & Forum",
+            desc: `Observations:\n\n Following the 1943 bombings, structural cracks appeared on the eastern side, accompanied by the collapse of part of the brickwork structure of the southeastern forepart (avancorpo) and chipping and partial destruction of the ashlar (opera quadrata) moldings of the podium. Part of the rear wall was also demolished, resulting in the deterioration and irreparable loss of First Style plaster on the exterior walls of the cella and Second Style plaster on the interior western wall of the cella.`,
+            stageIndex: 1,
+            lat: 40.74990,
+            lng: 14.48452,  
+            pitchOffset: -45,
+            heading: 24,
+            images: [
+              "assets/capitolium13.jpg",
+              "assets/capitolium12.jpg",
+              "assets/capitolium11.jpg",
+              "assets/capitolium10.jpg",
+              "assets/capitolium9.jpg",
+              "assets/capitolium8.jpg",
+              "assets/capitolium7.jpg",
+              "assets/capitolium6.jpg",
+              "assets/capitolium5.jpg",
+              "assets/capitolium4.jpg",
+              "assets/capitolium3.jpg",
+              "assets/capitolium2.jpg",
+            ]
+          }
+        ]
+      },
+      {
+        id: "pygmies",
+        title: "House of the Pygmies (Casa dei Pygmeii)",
+        desc: `Excavation date: 1877\n\nThe house is built around an atrium which leads directly to a series of living rooms that overlook a central peristyle. All the rooms were decorated with very simple frescoes and executed in a single phase.\n\nOne exception is the room that decorated with a Nilotic landscape of remarkable quality and datable to the second half of the first century AD, from which the house takes its name.\n\nIn the scene are represented the pygmies along the banks of the great river which, in the collective imagination, was at the same time the border of the exotic Egyptian world and the gateway to more distant territories.`,
+        lat: 40.752025,
+        lng: 14.487367,
+        heading: 180,
+        pins: [
+          {
+            label: "Street Entrance",
+            panoLat: 40.752025,
+            panoLng: 14.487367,
+            heading: 180
+          },
+          {
+            label: "Interior & Restorations",
+            panoLat: 40.751915,
+            panoLng: 14.487510,
+            heading: 45
+          },
+          {
+            label: "Exterior & Wall Decoration",
+            panoLat: 40.7517918,
+            panoLng: 14.4878028,
+            heading: 162.54
+          }
+        ],
+        hotspots: [
+          {
+            id: "pygmies-nilotic",
+            label: "Nilotic Landscape Fresco",
+            title: "Nilotic Landscape Fresco",
+            desc: "Excavation date: 1877\n\n The house overlooks Via di Nola between two large, independent shops. It has a second floor, but lacks a tablinum, and the atrium leads directly to a series of living rooms built around the peristyle.\n\n Today, the house retains only Fourth Style wall decorations, which are rather simple (containing only vignettes or small paintings) and executed in a single phase.",
+            stageIndex: 0,
+            lat: 40.75205,
+            lng: 14.48740,
+            heading: 180,
+            images: [
+              "assets/houseofthepygmies.jpg",
+              "assets/houseofthepygmies2.jpg",
+              "assets/houseofthepygmies3.jpg",
+              "assets/pygmies7.jpg",
+              "assets/pygmies8.jpg",
+              "assets/pygmies9.jpg"
+            ]
+          },
+          {
+            id: "pygmies-interior-fresco",
+            label: "Fresco & Restoration",
+            title: "Fresco & Restoration",
+            desc: "Number of rooms: 3\n\nAll the rooms were decorated with very simple frescoes and executed in a single phase. \n\nOnly one small room preserves a Nilotic landscape of remarkable quality and datable to the second half of the first century AD, from which the house takes its name.",
+            stageIndex: 1,
+            lat: 40.751945,
+            lng: 14.487545,
+            heading: 45,
+            images: [
+              "assets/fresco3.jpg",
+              "assets/fresco31.jpg",
+              "assets/fresco1.jpg",
+              "assets/fresco11.jpg",
+              "assets/fresco2.jpg",
+              "assets/fresco21.jpg",
+              "assets/pygmies3.jpg",
+              "assets/pygmies10.jpg"
+            ]
+          },
+          {
+            id: "pygmies-exterior-wall",
+            label: "Exterior & Wall Decoration",
+            title: "Exterior & Wall Decoration",
+            desc: "Looking toward the exterior garden passage and decorated wall surfaces beyond the interior hall.",
+            stageIndex: 2,
+            lat: 40.7517918,
+            lng: 14.4878028,
+            heading: 162.54,
+            images: [
+              "assets/pygmiescornice1.jpg",
+              "assets/pygmiescornice2.jpg",
+              "assets/pygmiescornice3.jpg",
+              "assets/pygmiescornice4.jpg",
+              "assets/pygmiescornice5.jpg",
+              "assets/pygmiescornice6.jpg",
+              "assets/pygmiescornice7.jpg",
+              "assets/pygmiesexterior1.jpg",
+              "assets/pygmiesexterior2.jpg",
+              "assets/pygmiesexterior3.jpg"
+            ]
+          }
+        ]
+      },
+
+      {
+        id: "thermae",
+        title: "Stabian Baths",
+        desc: "The oldest public bath complex in Pompeii, featuring vaulted ceilings and frescoed walls.",
+        lat: 40.7498,
+        lng: 14.4870,
+        heading: 210,
+        pins: [
+          {
+            label: "Stabian Baths",
+            panoLat: 40.7498,
+            panoLng: 14.4870,
+            heading: 210
+          }
+        ],
+        hotspots: [
+          {
+            id: "thermae-main",
+            label: "Vaulted Baths",
+            title: "Stabian Baths",
+            desc: "The oldest public bath complex in Pompeii, featuring vaulted ceilings and frescoed walls.",
+            lat: 40.74985,
+            lng: 14.48705,
+            heading: 210,
+            images: ["assets/baths_past.jpg"]
+          }
+        ]
+      },
+      {
+        id: "amphitheatre",
+        title: "Amphitheatre of Pompeii",
+        desc: "Excavation dates: 1748; 1813–1814.",
+        lat: 40.7513,
+        lng: 14.4952,
+        heading: 270,
+        pins: [
+          {
+            label: "Amphitheatre",
+            panoLat: 40.7513,
+            panoLng: 14.4952,
+            heading: 270
+          }
+        ],
+        hotspots: [
+          {
+            id: "amphitheatre-main",
+            label: "Arena",
+            title: "Amphitheatre of Pompeii",
+            desc: "Excavation dates: 1748; 1813–1814.\n\n This amphitheater is the oldest known in the Roman world. It was built in 70 BCE, shortly after the founding of the colony, on the initiative of the magistrates Gaius Quinctius Valgus and Marcus Porcius—who also commissioned the construction of the Odeon.\n\n The arena is separated from the stands by a parapet decorated with frescoes depicting scenes of gladiator combats; along the top edge of this parapet, inscriptions can still be read bearing the names of the magistrates who commissioned the construction of the seating tiers.\n\n In 59 CE, the enthusiasm of the spectators degenerated into a bloody brawl between the inhabitants of Pompeii and those of Nuceria. Following these riots, the Roman Senate ordered the closure of Pompeii's arena for ten years; however, the measure was revoked in 62 CE, following the disastrous earthquake that struck the city.",
+            lat: 40.75135,
+            lng: 14.49525,
+            heading: 270,
+            images: [
+              "assets/amphitheatre1.jpg",
+              "assets/amphitheatre2.jpg",
+              "assets/amphitheatre3.jpg",
+              "assets/amphitheatre4.jpg"
+            ]
+          }
+        ]
+      },
+      {
+       id: "open-air-triclinium",
+        title: "House of the Open-Air Triclinium",
+        desc: "Located in Regio II, Insula 9 (Casa del Triclinio all'aperto), featuring a large garden area and an outdoor masonry triclinium used for open-air dining and banquets.",
+        lat: 40.75088,
+        lng: 14.49288,
+        heading: 60,
+        pins: [
+          {
+            label: "Open-Air Triclinium",
+            panoLat: 40.75088,
+            panoLng: 14.49288,
+            heading: 60
+          }
+        ],
+        hotspots: [
+          {
+            id: "triclinium-main",
+            label: "Open-Air Triclinium",
+            title: "House of the Open-Air Triclinium (Casa del Triclinio all'Aperto)",
+            desc: `Regio II, Insula 9, Entrances 5 & 7\n\n Intended Use: Caupona (inn/tavern) or taberna (shop/tavern)\n\n Excavation Dates: 1933; 1954–1955\n\n The house appears to have been formed by the merging of two unaligned properties: one facing Via di Nocera and the other originally facing Via Palestra. Its garden extends over land formerly occupied by at least three demolished houses, similar to those still standing in the southern section of the insula. The sole entrance to the garden is an opening in the eastern wall, aligned with the northwestern entrance of the Great Palaestra (Palestra Grande). \n\n Inside is a charming summer triclinium sheltered by a roof supported by four green-painted columns and featuring two niche fountains covered in polychrome mosaic. The walls of the triclinium and the fountains are painted with garden motifs, while the side of the dining table depicts a peacock in profile looking backward. Above each fountain sits a water tank, accessed by a brick staircase behind it.`,
+            lat: 40.75091,
+            lng: 14.49292,
+            pitchOffset: -45,
+            heading: 60,
+            images: [
+              "assets/openair.jpg"
+            ]
+          }
+        ]
+      },
+      {
+        id: "menander",
+        title: "House of Menander (Casa del Menandro)",
+        desc: "One of the richest and most expansive aristocratic residences in Pompeii (Regio I, Insula 10.4), famous for its Fourth Style fresco of the Greek poet Menander and a major hoard of silver tableware.",
+        lat: 40.7497992,
+        lng: 14.4898218,
+        heading: 182.44,
+        pins: [
+          {
+            label: "House of Menander",
+            panoLat: 40.7497992,
+            panoLng: 14.4898218,
+            heading: 182.44
+          },
+          {
+            label: "Atrium & Frescoes",
+            panoLat: 40.7497153,
+            panoLng: 14.4899612,
+            heading: 47.94
+          },
+          {
+            label: "Garden & Colonnade",
+            panoLat: 40.7497783,
+            panoLng: 14.4899717,
+            heading: 90.71
+          }
+        ],
+        hotspots: [
+          {
+            id: "menander-main",
+            label: "House of Menander",
+            title: "House of Menander (Casa del Menandro)",
+            desc: `Excavation dates: 1928; 1930; 1932 \n\n This large house underwent complex building phases and represents a typical example of a high-ranking family's residence.The residence features a small private bath suite, beneath which lies an underground room—perhaps a cellar—where a chest containing 118 pieces of silverware was discovered, now exhibited at the National Archaeological Museum of Naples. This treasure had been hidden prior to the start of restoration work and constituted the family's formal dining service; the vessels included forms for pouring wine, but consisted primarily of plates and cups intended for use during banquets.On the southern side, one reaches the rustic/service quarters, where the reconstruction of a cart is displayed. The house belonged to Quintus Poppaeus Sabinus of the Poppaei family, who were related to the Empress Poppaea Sabina, second wife of Nero.`,
+            stageIndex: 0,
+            lat: 40.74972,
+            lng: 14.48982,
+            pitchOffset: -45,
+            heading: 182.44,
+            images: [
+              "assets/menandro1-2.jpg",
+              "assets/menandro1-5.jpg",
+              "assets/menandro21.jpg",
+              "assets/menandro22.jpg",
+              "assets/menandro23.jpg",
+              "assets/menandro24.jpg",
+              "assets/menandro25.jpg",
+              "assets/menandro3.jpg",
+              "assets/menandro4.jpg",
+              "assets/menandro15.jpg",
+              "assets/menandro20.jpg",
+              
+
+            
+            ]
+          },
+          {
+            id: "menander-atrium-frescoes",
+            label: "Atrium & Frescoes",
+            title: "Atrium & Painted Walls",
+            desc: `The atrium is frescoed with scenes from the Iliad and the Odyssey. The peristyle is of the "Rhodian" type, with a taller northern colonnade. The house owes its name to a portrait of Menander, an Athenian comic playwright, painted in the portico.`,
+            stageIndex: 1,
+            lat: 40.74973,
+            lng: 14.48998,
+            pitchOffset: -45,
+            heading: 47.94,
+            images: [
+            "assets/menandro1-4.jpg",
+              "assets/menandro12.jpg",
+              "assets/menandro5.jpg",
+              "assets/menandro6.jpg",
+              "assets/menandro7.jpg",
+              "assets/menandro8.jpg",
+              "assets/menandro9.jpg",
+              "assets/menandro11.jpg",
+              "assets/menandro14.jpg",
+              "assets/menandro16.jpg",
+              "assets/menandro17.jpg",
+              "assets/menandro18.jpg",
+              "assets/menandro19.jpg",
+               "assets/menandro26.jpg",
+              "assets/menandro27.jpg",
+              
+            ]
+          },
+          {
+            id: "menander-garden-colonnade",
+            label: "Garden & Colonnade",
+            title: "Peristyle Garden & Colonnade",
+            desc: `The peristyle garden of the House of the Menander sits directly beyond the atrium and tablinum, serving as the lush, open-air centerpiece of the residence. Enclosed by a grand Doric colonnade painted in vibrant red and white stucco, the courtyard once featured manicured plantings, flowering shrubs, and water features framed by rich Fourth-Style wall paintings along its surrounding porticoes. In the back wall's exedrae (recessed alcoves), visitors could admire theatrical frescoes—including the famous portrait of the Greek playwright Menander himself, which gives the house its modern name.`,
+            stageIndex: 2,
+            lat: 40.74978,
+            lng: 14.49002,
+            pitchOffset: -45,
+            heading: 90.71,
+            images: [
+              "assets/menandro1.jpg",
+              "assets/menandro2.jpg",
+               "assets/menandro1-3.jpg",
+             "assets/menandro1-6.jpg",
+              "assets/menandro1-8.jpg",
+              "assets/menandro1-7.jpg",
+
+            ]
+          }
+        ]
+      },
+      {
+        id: "garden-of-the-fugitives",
+        title: "Garden of the Fugitives (Orto dei Fuggiaschi)",
+        desc: "Located in Regio I, Insula 21 near the Large Palaestra, known for its ancient vineyard and the plaster casts of thirteen victims fleeing the 79 AD eruption of Mount Vesuvius.",
+        lat: 40.74955,
+        lng: 14.49265,
+        heading: 330,
+        pins: [
+          {
+            label: "Garden of the Fugitives",
+            panoLat: 40.74955,
+            panoLng: 14.49265,
+            heading: 330
+          }
+        ],
+        hotspots: [
+          {
+            id: "fugitives-garden-main",
+            label: "Garden of the Fugitives",
+            title: "Garden of the Fugitives (Orto dei Fuggiaschi)",
+            desc: `Excavation dates: 1961–1962; 1973–1974\n\n The area was previously occupied by dwellings, had been converted into a vineyard in the years preceding the eruption, complete with a triclinium for open-air banquets covered by a pergola. Inside the enclosure, at various points, 13 victims—both adults and children—were found, overtaken by death while trying to find an escape route out through Porta Nocera, running atop the blanket of pumice that had already accumulated to a height of 3.5 meters. Their flight was cut short by the arrival of a pyroclastic flow, which caused their deaths from asphyxiation and extreme heat. The plaster casts of the 13 victims are now visible near the rear wall of the garden, inside a protective display case.`,
+            lat: 40.74968,
+            lng: 14.49252,
+            pitchOffset: -45,
+            heading: 330,
+            images: [
+              "assets/fugitives1.jpg",
+              "assets/fugitives2.jpg",
+              "assets/fugitives3.jpg",
+              "assets/fugitives4.jpg",
+              "assets/fugitives5.jpg",
+              "assets/fugitives6.jpg",
+              "assets/fugitives7.jpg",
+              "assets/fugitives8.jpg",
+
+            ]
+          }
+        ]
+      },
+      {
+        id: "forum-baths",
+        title: "Forum Baths (Terme del Foro)",
+        desc: "Public bath complex located just north of the Forum (Regio VII, Insula 5), well-preserved with vaulted ceilings, stucco reliefs, and terracotta telamones.",
+        lat: 40.7504749,
+        lng: 14.4841721,
+        heading: 295.32,
+        pins: [
+          {
+            label: "Frigidarium",
+            panoLat: 40.7504749,
+            panoLng: 14.4841721,
+            heading: 295.32
+          },
+          {
+            label: "Tepidarium Overview",
+            panoLat: 40.7504175,
+            panoLng: 14.484045,
+            heading: 258.34
+          },
+          {
+            label: "Caldarium & Labrum",
+            panoLat: 40.7503264,
+            panoLng: 14.4841128,
+            heading: 155.67
+          }
+        ],
+        hotspots: [
+          {
+            id: "forum-baths-frigidarium",
+            label: "Frigidarium",
+            title: "Forum Baths — Frigidarium",
+            desc: `VII 5 Terme del Foro (Frigidarium)
+
+Circular cold-water bath chamber topped by a dome with a central oculus, decorated with painted garden scenes and stucco reliefs around the upper register.`,
+            stageIndex: 0,
+            lat: 40.75049,
+            lng: 14.48413,
+            pitchOffset: -45,
+            heading: 295.32,
+            images: [
+              "assets/bath3.jpg",
+              "assets/bath7.jpg",
+              "assets/bath8.jpg",
+              "assets/bath9.jpg",
+              "assets/bath10.jpg",
+
+            ]
+          },
+          {
+            id: "forum-baths-tepidarium",
+            label: "Tepidarium Overview",
+            title: "Forum Baths — Tepidarium",
+            desc: `VII 5 Terme del Foro (Tepidarium)
+
+Barrel-vaulted warm room featuring ornate stuccoed coffers on the ceiling and a row of niches separated by terracotta telamones (atlas figures) that originally held bathers' garments.`,
+            stageIndex: 1,
+            lat: 40.75041,
+            lng: 14.48399,
+            pitchOffset: -45,
+            heading: 258.34,
+            images: [
+              "assets/bath1.jpg",
+              "assets/bath11.jpg",
+              "assets/bath12.jpg",
+              "assets/bath4.jpg",
+              "assets/bath5.jpg",
+              "assets/bath6.jpg",
+            ]
+          },
+          {
+            id: "forum-baths-caldarium",
+            label: "Caldarium & Labrum",
+            title: "Forum Baths — Caldarium",
+            desc: `VII 5 Terme del Foro (Caldarium)
+
+Hot-water bathing hall featuring a vaulted apse (schola labri) lit by an oculus and housing the marble basin (labrum) used for cold-water ablutions.`,
+            stageIndex: 2,
+            lat: 40.75029,
+            lng: 14.48413,
+            pitchOffset: -45,
+            heading: 155.67,
+            images: [
+              "assets/bath2.jpg"
+            ]
+          }
+        ]
+      },
+    ];
+
+    function init2DMap() {
+      map = L.map('map-view').setView([40.7495, 14.4842], 16);
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '© OpenStreetMap contributors'
+      }).addTo(map);
+
+      const blackPinIcon = L.divIcon({
+        className: 'custom-map-pin',
+        iconSize: [18, 18],
+        iconAnchor: [9, 18]
+      });
+
+      hotspotLocations.forEach(loc => {
+        const marker = L.marker([loc.lat, loc.lng], { icon: blackPinIcon })
+          .bindTooltip(loc.title.toUpperCase(), {
+            direction: 'top',
+            offset: [0, -16],
+            className: 'map-pin-tooltip'
+          })
+          .addTo(map);
+
+        marker.on('click', () => { enter360View(loc); });
+      });
+    }
+
+    function findClosestPinIndex(lat, lng, pins) {
+      if (!pins || pins.length === 0) return 0;
+      let bestIdx = 0;
+      let bestDist = Infinity;
+      pins.forEach((p, idx) => {
+        const dLat = p.panoLat - lat;
+        const dLng = p.panoLng - lng;
+        const dist = dLat * dLat + dLng * dLng;
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestIdx = idx;
+        }
+      });
+      return bestIdx;
+    }
+
+    function refreshHotspotVisibility() {
+      customOverlays.forEach(ov => {
+        if (typeof ov.draw === 'function') {
+          ov.draw();
+        }
+      });
+    }
+
+    function renderCornerMinimap(locationData) {
+      const container = document.getElementById('corner-minimap');
+      container.style.display = 'block';
+
+      if (!cornerMinimap) {
+        cornerMinimap = L.map('minimap-leaflet', {
+          zoomControl: false,
+          attributionControl: false,
+          dragging: true,
+          scrollWheelZoom: false,
+          doubleClickZoom: false
+        }).setView([locationData.lat, locationData.lng], 18);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 20
+        }).addTo(cornerMinimap);
+      }
+
+      cornerMinimap.eachLayer(layer => {
+        if (layer instanceof L.Marker) {
+          cornerMinimap.removeLayer(layer);
+        }
+      });
+
+      const miniPinIcon = L.divIcon({
+        className: 'custom-map-pin',
+        iconSize: [13, 13],
+        iconAnchor: [6.5, 13]
+      });
+
+      const pins = locationData.pins || [];
+      const boundsPoints = [];
+
+      pins.forEach(pin => {
+        boundsPoints.push([pin.panoLat, pin.panoLng]);
+
+        const m = L.marker([pin.panoLat, pin.panoLng], { icon: miniPinIcon })
+          .bindTooltip((pin.label || '').toUpperCase(), {
+            direction: 'top',
+            offset: [0, -10],
+            className: 'map-pin-tooltip minimap-tooltip'
+          })
+          .addTo(cornerMinimap);
+
+        m.on('click', () => {
+          jumpToStreetView(pin.panoLat, pin.panoLng, pin.heading);
+        });
+      });
+
+      setTimeout(() => {
+        cornerMinimap.invalidateSize();
+        if (boundsPoints.length > 1) {
+          cornerMinimap.fitBounds(boundsPoints, { padding: [32, 32], maxZoom: 18 });
+        } else {
+          cornerMinimap.setView([locationData.lat, locationData.lng], 18);
+        }
+      }, 150);
+    }
+
+    function jumpToStreetView(lat, lng, heading) {
+      closePopup();
+      if (panorama) {
+        if (typeof lat === 'number' && typeof lng === 'number') {
+          activeStageIndex = findClosestPinIndex(lat, lng, activeLocationPins);
+          panorama.setPosition({ lat, lng });
+        }
+        if (typeof heading === 'number') {
+          panorama.setPov({ heading, pitch: 0 });
+        }
+        refreshHotspotVisibility();
+      }
+    }
+
+    function openHotspotPopup(hotspotData) {
+      document.getElementById('location-title').innerText = hotspotData.title;
+      document.getElementById('location-desc').innerHTML = (hotspotData.desc || '').replace(/\n\n/g, '<br><br>');
+
+      currentImages = hotspotData.images || [];
+      currentImageIndex = 0;
+      updateCarouselUI();
+
+      document.getElementById('corner-minimap').style.display = 'none';
+      document.getElementById('popup-panel').style.display = 'block';
+      document.getElementById('slider-container').style.display = 'flex';
+      setStreetViewLock(true);
+    }
+
+    function enter360View(locationData) {
+      closePopup();
+      document.getElementById('map-view').style.display = 'none';
+      document.getElementById('street-view').style.display = 'block';
+
+      activeLocationPins = locationData.pins || [];
+      activeStageIndex = findClosestPinIndex(locationData.lat, locationData.lng, activeLocationPins);
+
+      if (!panorama) {
+        panorama = new google.maps.StreetViewPanorama(
+          document.getElementById('street-view'),
+          {
+            position: { lat: locationData.lat, lng: locationData.lng },
+            pov: { heading: locationData.heading, pitch: 0 },
+            zoom: 1,
+            disableDefaultUI: true,
+            showRoadLabels: false,
+            clickToGo: true,
+            linksControl: true,
+            panControl: true,
+            zoomControl: false,
+            fullscreenControl: false,
+            motionTrackingControl: false
+          }
+        );
+
+        panorama.addListener('position_changed', () => {
+          const pos = panorama.getPosition();
+          if (pos && activeLocationPins.length > 0) {
+            activeStageIndex = findClosestPinIndex(pos.lat(), pos.lng(), activeLocationPins);
+            refreshHotspotVisibility();
+          }
+        });
+      } else {
+        panorama.setPosition({ lat: locationData.lat, lng: locationData.lng });
+        panorama.setPov({ heading: locationData.heading, pitch: 0 });
+      }
+
+      setupMultiplePulseHotspots(locationData.hotspots || []);
+      renderCornerMinimap(locationData);
+    }
+
+    function updateCarouselUI() {
+      const imgEl = document.getElementById('overlay-image');
+      const prevBtn = document.getElementById('prev-img-btn');
+      const nextBtn = document.getElementById('next-img-btn');
+      const counterEl = document.getElementById('image-counter');
+
+      if (currentImages.length > 0) {
+        imgEl.src = currentImages[currentImageIndex];
+      }
+
+      if (currentImages.length > 1) {
+        prevBtn.style.display = 'flex';
+        nextBtn.style.display = 'flex';
+        counterEl.style.display = 'block';
+        counterEl.innerText = `${currentImageIndex + 1} / ${currentImages.length}`;
+      } else {
+        prevBtn.style.display = 'none';
+        nextBtn.style.display = 'none';
+        counterEl.style.display = 'none';
+      }
+    }
+
+    function changeImage(direction) {
+      if (currentImages.length <= 1) return;
+      currentImageIndex = (currentImageIndex + direction + currentImages.length) % currentImages.length;
+      updateCarouselUI();
+    }
+
+    function setStreetViewLock(isLocked) {
+      if (!panorama) return;
+      panorama.setOptions({
+        clickToGo: !isLocked,
+        linksControl: !isLocked,
+        panControl: !isLocked,
+        scrollwheel: !isLocked
+      });
+      document.getElementById('street-view').style.pointerEvents = isLocked ? 'none' : 'auto';
+    }
+
+    function setupMultiplePulseHotspots(hotspotsArray) {
+      customOverlays.forEach(ov => ov.setMap(null));
+      customOverlays = [];
+
+      class PulseOverlay extends google.maps.OverlayView {
+        constructor(hotspotData) {
+          super();
+          this.hotspotData = hotspotData;
+          this.position = new google.maps.LatLng(hotspotData.lat, hotspotData.lng);
+          this.container = document.createElement('div');
+          this.container.className = 'pulse-hotspot';
+          this.container.title = hotspotData.label || hotspotData.title;
+
+          this.container.onclick = () => {
+            openHotspotPopup(this.hotspotData);
+          };
+        }
+
+        isAllowedAtCurrentStage() {
+          if (typeof this.hotspotData.stageIndex !== 'number') return true;
+          return this.hotspotData.stageIndex === activeStageIndex;
+        }
+
+        onAdd() {
+          const panes = this.getPanes();
+          panes.overlayMouseTarget.appendChild(this.container);
+          this.povListener = panorama.addListener('pov_changed', () => {
+            this.draw();
+          });
+          this.draw();
+        }
+
+        draw() {
+          const allowed = this.isAllowedAtCurrentStage();
+          this.container.classList.toggle('hotspot-hidden', !allowed);
+          if (!allowed) return;
+
+          const projection = this.getProjection();
+          if (!projection) return;
+          const point = projection.fromLatLngToDivPixel(this.position);
+          if (point) {
+            this.container.style.left = point.x + 'px';
+            this.container.style.top = point.y + 'px';
+          } else {
+            this.container.classList.add('hotspot-hidden');
+          }
+        }
+
+        onRemove() {
+          if (this.povListener) {
+            google.maps.event.removeListener(this.povListener);
+          }
+          if (this.container.parentElement) {
+            this.container.parentElement.removeChild(this.container);
+          }
+        }
+      }
+
+      hotspotsArray.forEach(hs => {
+        const overlay = new PulseOverlay(hs);
+        overlay.setMap(panorama);
+        customOverlays.push(overlay);
+      });
+    }
+
+    function showMapView() {
+      closePopup();
+      document.getElementById('corner-minimap').style.display = 'none';
+      document.getElementById('street-view').style.display = 'none';
+      document.getElementById('map-view').style.display = 'block';
+      setTimeout(() => { map.invalidateSize(); }, 200);
+    }
+
+    const slider = document.getElementById('opacity-slider');
+    const overlayImage = document.getElementById('overlay-image');
+
+    slider.addEventListener('input', (e) => {
+      overlayImage.style.opacity = e.target.value;
+    });
+
+    function closePopup() {
+      document.getElementById('popup-panel').style.display = 'none';
+      document.getElementById('slider-container').style.display = 'none';
+      setStreetViewLock(false);
+
+      const streetViewEl = document.getElementById('street-view');
+      const minimapEl = document.getElementById('corner-minimap');
+
+      if (streetViewEl && getComputedStyle(streetViewEl).display !== 'none' && minimapEl) {
+        minimapEl.style.display = 'block';
+        if (cornerMinimap) {
+          setTimeout(() => {
+            cornerMinimap.invalidateSize();
+          }, 120);
+        }
+      }
+    }
+
+    window.onload = init2DMap;
+  </script>
+</body>
+</html>
