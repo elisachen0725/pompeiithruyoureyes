@@ -250,10 +250,9 @@
             title: "Exterior & Wall Decoration",
             desc: "Looking toward the exterior garden passage and decorated wall surfaces beyond the interior hall.",
             stageIndex: 2,
-            lat: 40.7517918,
-            lng: 14.4878028,
+            lat: 40.751688,
+            lng: 14.487845,
             heading: 162.54,
-            pitchOffset: -55,
             images: [
               "assets/pygmiescornice1.jpg",
               "assets/pygmiescornice2.jpg",
@@ -822,7 +821,7 @@ Hot-water bathing hall featuring a vaulted apse (schola labri) lit by an oculus 
           const point = projection.fromLatLngToDivPixel(this.position);
           if (point) {
             this.container.style.left = point.x + 'px';
-            this.container.style.top = (point.y + yOffset) + 'px';
+            this.container.style.top = point.y + 'px';
           } else {
             this.container.classList.add('hotspot-hidden');
           }
