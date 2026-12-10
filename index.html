@@ -1,20 +1,20 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <title>Pompeii Thru Your Eyes</title>
 
   <link rel="stylesheet" href="style.css">
 
-  <!-- 載入 Leaflet.js (2D 地圖 & 角落小地圖) -->
+  <!-- Leaflet.js (2D Map & Corner Minimap) -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <!-- 載入 Google Maps API -->
+  <!-- Google Maps JavaScript API -->
   <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBYJn2g0HBkVr9d95gOJRD5xrfATOSQzeM"></script>
 
   <style>
-    /* 確保不符合目前站點的 Hotspot 一定隱藏 */
+    /* Hide hotspots not matching the current viewpoint */
     .pulse-hotspot.hotspot-hidden {
       display: none !important;
     }
@@ -22,37 +22,37 @@
 </head>
 <body>
 
-  <!-- 置中標題 -->
+  <!-- Centered Title -->
   <div id="main-title" class="redaction-35-bold" onclick="showMapView()">
     Pompeii Thru Your Eyes
   </div>
 
-  <!-- 第一層：2D 地圖 -->
+  <!-- Layer 1: 2D Map -->
   <div id="map-view"></div>
 
-  <!-- 第二層：360 Google 街景 -->
+  <!-- Layer 2: 360 Google Street View -->
   <div id="street-view"></div>
 
-  <!-- 左下角深色小地圖：統一以地圖為基礎，顯示小地標，hover 顯示名稱，點擊跳進 360 Street View -->
+  <!-- Bottom-left Minimap (clickable pins jump to Street View viewpoints) -->
   <div id="corner-minimap">
     <div id="minimap-leaflet"></div>
   </div>
 
-  <!-- 點擊牆面 Hotspot 後跳出的彈窗（中間圖片 + 右側筆記本） -->
+  <!-- Hotspot Popup Panel (Image Carousel + Notebook) -->
   <div id="popup-panel">
     <button id="close-btn" onclick="closePopup()">✕</button>
 
-    <!-- 固定位置的左右箭頭（不隨圖片寬高變動） -->
+    <!-- Fixed Navigation Arrows -->
     <button id="prev-img-btn" class="nav-arrow" onclick="changeImage(-1)">‹</button>
     <button id="next-img-btn" class="nav-arrow" onclick="changeImage(1)">›</button>
 
-    <!-- 中間：多張歷史復原圖輪播區 -->
+    <!-- Historical Reconstruction Carousel -->
     <div id="center-image-wrapper">
       <img id="overlay-image" src="" alt="Historical Reconstruction">
       <div id="image-counter" class="redaction-35-regular">1 / 1</div>
     </div>
 
-    <!-- 右側：筆記本背景 + 文字說明 -->
+    <!-- Notebook Background & Archival Text -->
     <div id="notebook-wrapper">
       <img id="notebook-bg" src="assets/notebook.png" alt="Notebook">
       <div id="overlay-text">
@@ -64,7 +64,7 @@
     </div>
   </div>
 
-  <!-- 下方透明度滑塊 -->
+  <!-- Opacity Slider -->
   <div id="slider-container">
     <span class="redaction-35-regular">Modern Ruins (0%)</span>
     <input type="range" id="opacity-slider" min="0" max="1" step="0.01" value="1">
@@ -106,9 +106,9 @@
             pitchOffset: -45,
             heading: 243.25,
             images: [
-            "assets/forum.jpg",  
-            "assets/forumofpompeii.jpg",
-            "assets/pompeii_past.jpg"
+              "assets/forum.jpg",
+              "assets/forumofpompeii.jpg",
+              "assets/pompeii_past.jpg"
             ]
           }
         ]
@@ -117,7 +117,6 @@
         id: "tempio-di-giove",
         title: "Temple of Jupiter (Tempio di Giove))",
         desc: "Monumental sanctuary dominating the northern end of the Forum, raised on a high podium and originally dedicated to Jupiter before later Roman adaptations.",
-        // 從首頁點進來時的第一個視角（廣場北端望向神廟與維蘇威火山）
         lat: 40.7500477,
         lng: 14.4845866,
         heading: 333.58,
@@ -144,22 +143,22 @@
             stageIndex: 0,
             lat: 40.75014,
             lng: 14.48453,
-            pitchOffset: -55, // 往上抬 55px，離開地面對齊拱門／牆面
+            pitchOffset: -55,
             heading: 333.58,
             images: [
               "assets/capitolium16.jpg",
               "assets/capitolium15.jpg",
-              "assets/capitolium14.jpg",
+              "assets/capitolium14.jpg"
             ]
           },
           {
             id: "tempio-giove-historical-photo",
             label: "Historical Photo",
             title: "Historical Photo — Temple & Forum",
-            desc: `Observations:\n\n Following the 1943 bombings, structural cracks appeared on the eastern side, accompanied by the collapse of part of the brickwork structure of the southeastern forepart (avancorpo) and chipping and partial destruction of the ashlar (opera quadrata) moldings of the podium. Part of the rear wall was also demolished, resulting in the deterioration and irreparable loss of First Style plaster on the exterior walls of the cella and Second Style plaster on the interior western wall of the cella.`,
+            desc: `Following the 1943 bombings, structural cracks appeared on the eastern side, accompanied by the collapse of part of the brickwork structure of the southeastern forepart (avancorpo) and chipping and partial destruction of the ashlar (opera quadrata) moldings of the podium. Part of the rear wall was also demolished, resulting in the deterioration and irreparable loss of First Style plaster on the exterior walls of the cella and Second Style plaster on the interior western wall of the cella.`,
             stageIndex: 1,
             lat: 40.74990,
-            lng: 14.48452,  
+            lng: 14.48452,
             pitchOffset: -45,
             heading: 24,
             images: [
@@ -174,7 +173,7 @@
               "assets/capitolium5.jpg",
               "assets/capitolium4.jpg",
               "assets/capitolium3.jpg",
-              "assets/capitolium2.jpg",
+              "assets/capitolium2.jpg"
             ]
           }
         ]
@@ -229,7 +228,7 @@
             id: "pygmies-interior-fresco",
             label: "Fresco & Restoration",
             title: "Fresco & Restoration",
-            desc: "Number of rooms: 3\n\nAll the rooms were decorated with very simple frescoes and executed in a single phase. \n\nOnly one small room preserves a Nilotic landscape of remarkable quality and datable to the second half of the first century AD, from which the house takes its name.",
+            desc: "All the rooms were decorated with very simple frescoes and executed in a single phase. \n\nOnly one small room preserves a Nilotic landscape of remarkable quality and datable to the second half of the first century AD, from which the house takes its name.",
             stageIndex: 1,
             lat: 40.751945,
             lng: 14.487545,
@@ -254,6 +253,7 @@
             lat: 40.7517918,
             lng: 14.4878028,
             heading: 162.54,
+            pitchOffset: -55,
             images: [
               "assets/pygmiescornice1.jpg",
               "assets/pygmiescornice2.jpg",
@@ -266,35 +266,6 @@
               "assets/pygmiesexterior2.jpg",
               "assets/pygmiesexterior3.jpg"
             ]
-          }
-        ]
-      },
-
-      {
-        id: "thermae",
-        title: "Stabian Baths",
-        desc: "The oldest public bath complex in Pompeii, featuring vaulted ceilings and frescoed walls.",
-        lat: 40.7498,
-        lng: 14.4870,
-        heading: 210,
-        pins: [
-          {
-            label: "Stabian Baths",
-            panoLat: 40.7498,
-            panoLng: 14.4870,
-            heading: 210
-          }
-        ],
-        hotspots: [
-          {
-            id: "thermae-main",
-            label: "Vaulted Baths",
-            title: "Stabian Baths",
-            desc: "The oldest public bath complex in Pompeii, featuring vaulted ceilings and frescoed walls.",
-            lat: 40.74985,
-            lng: 14.48705,
-            heading: 210,
-            images: ["assets/baths_past.jpg"]
           }
         ]
       },
@@ -332,7 +303,7 @@
         ]
       },
       {
-       id: "open-air-triclinium",
+        id: "open-air-triclinium",
         title: "House of the Open-Air Triclinium",
         desc: "Located in Regio II, Insula 9 (Casa del Triclinio all'aperto), featuring a large garden area and an outdoor masonry triclinium used for open-air dining and banquets.",
         lat: 40.75088,
@@ -411,10 +382,7 @@
               "assets/menandro3.jpg",
               "assets/menandro4.jpg",
               "assets/menandro15.jpg",
-              "assets/menandro20.jpg",
-              
-
-            
+              "assets/menandro20.jpg"
             ]
           },
           {
@@ -428,7 +396,7 @@
             pitchOffset: -45,
             heading: 47.94,
             images: [
-            "assets/menandro1-4.jpg",
+              "assets/menandro1-4.jpg",
               "assets/menandro12.jpg",
               "assets/menandro5.jpg",
               "assets/menandro6.jpg",
@@ -441,9 +409,8 @@
               "assets/menandro17.jpg",
               "assets/menandro18.jpg",
               "assets/menandro19.jpg",
-               "assets/menandro26.jpg",
-              "assets/menandro27.jpg",
-              
+              "assets/menandro26.jpg",
+              "assets/menandro27.jpg"
             ]
           },
           {
@@ -459,11 +426,10 @@
             images: [
               "assets/menandro1.jpg",
               "assets/menandro2.jpg",
-               "assets/menandro1-3.jpg",
-             "assets/menandro1-6.jpg",
+              "assets/menandro1-3.jpg",
+              "assets/menandro1-6.jpg",
               "assets/menandro1-8.jpg",
-              "assets/menandro1-7.jpg",
-
+              "assets/menandro1-7.jpg"
             ]
           }
         ]
@@ -501,8 +467,7 @@
               "assets/fugitives5.jpg",
               "assets/fugitives6.jpg",
               "assets/fugitives7.jpg",
-              "assets/fugitives8.jpg",
-
+              "assets/fugitives8.jpg"
             ]
           }
         ]
@@ -552,8 +517,7 @@ Circular cold-water bath chamber topped by a dome with a central oculus, decorat
               "assets/bath7.jpg",
               "assets/bath8.jpg",
               "assets/bath9.jpg",
-              "assets/bath10.jpg",
-
+              "assets/bath10.jpg"
             ]
           },
           {
@@ -574,7 +538,7 @@ Barrel-vaulted warm room featuring ornate stuccoed coffers on the ceiling and a 
               "assets/bath12.jpg",
               "assets/bath4.jpg",
               "assets/bath5.jpg",
-              "assets/bath6.jpg",
+              "assets/bath6.jpg"
             ]
           },
           {
@@ -594,7 +558,7 @@ Hot-water bathing hall featuring a vaulted apse (schola labri) lit by an oculus 
             ]
           }
         ]
-      },
+      }
     ];
 
     function init2DMap() {
