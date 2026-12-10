@@ -822,7 +822,7 @@ Hot-water bathing hall featuring a vaulted apse (schola labri) lit by an oculus 
           const point = projection.fromLatLngToDivPixel(this.position);
           if (point) {
             this.container.style.left = point.x + 'px';
-            this.container.style.top = point.y + 'px';
+            this.container.style.top = (point.y + yOffset) + 'px';
           } else {
             this.container.classList.add('hotspot-hidden');
           }
